@@ -14,10 +14,11 @@ import android.view.WindowManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
-import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.constraintlayout.widget.ConstraintSet
 import com.burgstaller.okhttp.AuthenticationCacheInterceptor
 import com.burgstaller.okhttp.CachingAuthenticatorDecorator
 import com.burgstaller.okhttp.digest.CachingAuthenticator
@@ -47,8 +48,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var videoLayouts: List<VLCVideoLayout>
     private lateinit var cameraBoxes: List<FrameLayout>
     private lateinit var cameraLabels: List<TextView>
-    private lateinit var topRow: LinearLayout
-    private lateinit var bottomRow: LinearLayout
+    private lateinit var rootLayout: ConstraintLayout
 
     private var appScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var resetViewJob: Job? = null
@@ -67,8 +67,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         hideSystemUI()
 
-        topRow = findViewById(R.id.topRow)
-        bottomRow = findViewById(R.id.bottomRow)
+        rootLayout = findViewById(R.id.rootLayout)
 
         cameraBoxes = listOf(
             findViewById(R.id.box1),
@@ -150,7 +149,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupVideoPlayer(index: Int, config: CameraConfig) {
-        // Ločena LibVLC instanca za vsako kamero prepreči konflikte površin (SurfaceView)
         val vlcOptions = arrayListOf(
             "--network-caching=250",
             "--rtsp-tcp",
@@ -288,18 +286,29 @@ class MainActivity : AppCompatActivity() {
     private fun showSingleCamera(cameraIndex: Int, autoReset: Boolean) {
         isFullScreenSingle = true
 
-        // Če je kamera 0 ali 1 (zgornja vrstica), skrij spodnjo vrstico; sicer skrij zgornjo
-        if (cameraIndex == 0 || cameraIndex == 1) {
-            topRow.visibility = View.VISIBLE
-            bottomRow.visibility = View.GONE
-        } else {
-            topRow.visibility = View.GONE
-            bottomRow.visibility = View.VISIBLE
-        }
+        // Uporabimo ConstraintSet, da sproženo kamero pripnemo na vse 4 robove zaslona,
+        // ostale 3 pa pomanjšamo v ozadje (brez View.GONE, da VLC ne izgubi SurfaceView površine!)
+        val set = ConstraintSet()
+        set.clone(rootLayout)
 
         cameraBoxes.forEachIndexed { index, box ->
-            box.visibility = if (index == cameraIndex) View.VISIBLE else View.GONE
+            val id = box.id
+            set.clear(id)
+            if (index == cameraIndex) {
+                set.connect(id, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, 0)
+                set.connect(id, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM, 0)
+                set.connect(id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, 0)
+                set.connect(id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, 0)
+                box.elevation = 5f
+            } else {
+                set.connect(id, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, 0)
+                set.connect(id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, 0)
+                set.constrainWidth(id, 1)
+                set.constrainHeight(id, 1)
+                box.elevation = 0f
+            }
         }
+        set.applyTo(rootLayout)
 
         resetViewJob?.cancel()
         if (autoReset) {
@@ -312,9 +321,47 @@ class MainActivity : AppCompatActivity() {
 
     private fun resetToGridView() {
         isFullScreenSingle = false
-        topRow.visibility = View.VISIBLE
-        bottomRow.visibility = View.VISIBLE
-        cameraBoxes.forEach { it.visibility = View.VISIBLE }
+
+        val set = ConstraintSet()
+        set.clone(rootLayout)
+
+        val ids = listOf(R.id.box1, R.id.box2, R.id.box3, R.id.box4)
+        ids.forEach { id ->
+            set.clear(id)
+            set.constrainWidth(id, 0)
+            set.constrainHeight(id, 0)
+            set.setMargin(id, ConstraintSet.START, 2)
+            set.setMargin(id, ConstraintSet.END, 2)
+            set.setMargin(id, ConstraintSet.TOP, 2)
+            set.setMargin(id, ConstraintSet.BOTTOM, 2)
+        }
+
+        // KAM 1: Zgoraj levo
+        set.connect(R.id.box1, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP)
+        set.connect(R.id.box1, ConstraintSet.BOTTOM, R.id.guidelineH, ConstraintSet.TOP)
+        set.connect(R.id.box1, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
+        set.connect(R.id.box1, ConstraintSet.END, R.id.guidelineV, ConstraintSet.START)
+
+        // KAM 2: Zgoraj desno
+        set.connect(R.id.box2, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP)
+        set.connect(R.id.box2, ConstraintSet.BOTTOM, R.id.guidelineH, ConstraintSet.TOP)
+        set.connect(R.id.box2, ConstraintSet.START, R.id.guidelineV, ConstraintSet.END)
+        set.connect(R.id.box2, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
+
+        // KAM 3: Spodaj levo
+        set.connect(R.id.box3, ConstraintSet.TOP, R.id.guidelineH, ConstraintSet.BOTTOM)
+        set.connect(R.id.box3, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM)
+        set.connect(R.id.box3, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
+        set.connect(R.id.box3, ConstraintSet.END, R.id.guidelineV, ConstraintSet.START)
+
+        // KAM 4: Spodaj desno
+        set.connect(R.id.box4, ConstraintSet.TOP, R.id.guidelineH, ConstraintSet.BOTTOM)
+        set.connect(R.id.box4, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM)
+        set.connect(R.id.box4, ConstraintSet.START, R.id.guidelineV, ConstraintSet.END)
+        set.connect(R.id.box4, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
+
+        cameraBoxes.forEach { it.elevation = 1f }
+        set.applyTo(rootLayout)
     }
 
     private fun wakeUpScreen() {
