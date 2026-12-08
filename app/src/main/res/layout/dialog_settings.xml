@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:padding="16dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Čas povečave ob alarmu (sekunde):"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/etAlarmDuration"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="30"
+            android:inputType="number" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Kamera 1 (Zgoraj levo)"
+            android:textStyle="bold" />
+        <EditText android:id="@+id/etIp1" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="IP naslov (npr. 192.168.1.101)" />
+        <EditText android:id="@+id/etUser1" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Uporabnik (npr. admin)" />
+        <EditText android:id="@+id/etPass1" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Geslo" android:inputType="textPassword" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Kamera 2 (Zgoraj desno)"
+            android:textStyle="bold" />
+        <EditText android:id="@+id/etIp2" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="IP naslov (npr. 192.168.1.102)" />
+        <EditText android:id="@+id/etUser2" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Uporabnik (npr. admin)" />
+        <EditText android:id="@+id/etPass2" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Geslo" android:inputType="textPassword" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Kamera 3 (Spodaj levo)"
+            android:textStyle="bold" />
+        <EditText android:id="@+id/etIp3" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="IP naslov (npr. 192.168.1.103)" />
+        <EditText android:id="@+id/etUser3" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Uporabnik (npr. admin)" />
+        <EditText android:id="@+id/etPass3" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Geslo" android:inputType="textPassword" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Kamera 4 (Spodaj desno)"
+            android:textStyle="bold" />
+        <EditText android:id="@+id/etIp4" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="IP naslov (npr. 192.168.1.104)" />
+        <EditText android:id="@+id/etUser4" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Uporabnik (npr. admin)" />
+        <EditText android:id="@+id/etPass4" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Geslo" android:inputType="textPassword" />
+
+    </LinearLayout>
+</ScrollView>
