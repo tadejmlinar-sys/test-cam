@@ -6,7 +6,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.view.GestureDetector
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -33,6 +35,7 @@ import org.videolan.libvlc.MediaPlayer
 import org.videolan.libvlc.util.VLCVideoLayout
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 
 data class CameraConfig(
     val ip: String,
@@ -50,9 +53,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var cameraLabels: List<TextView>
     private lateinit var rootLayout: ConstraintLayout
 
+    private lateinit var gestureDetector: GestureDetector
+    private var touchedCameraIndex = 0
+
     private var appScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var resetViewJob: Job? = null
     private var isFullScreenSingle = false
+    private var currentSingleCameraIndex = 0
     private var alarmDisplayDurationMs = 30_000L
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -94,16 +101,60 @@ class MainActivity : AppCompatActivity() {
             showSettingsDialog()
         }
 
-        // Ročni dotik na okvir kamere za povečavo/pomanjšavo
-        cameraBoxes.forEachIndexed { index, box ->
-            box.setOnClickListener {
+        // Zaznavanje dotika (tap) in potega levo/desno (swipe)
+        gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            private val SWIPE_THRESHOLD = 80
+            private val SWIPE_VELOCITY_THRESHOLD = 80
+
+            override fun onDown(e: MotionEvent): Boolean {
+                return true
+            }
+
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
                 if (isFullScreenSingle) {
                     resetToGridView()
                 } else {
-                    showSingleCamera(index, autoReset = false)
+                    showSingleCamera(touchedCameraIndex, autoReset = false)
                 }
+                return true
             }
-        }
+
+            override fun onFling(
+                e1: MotionEvent?,
+                e2: MotionEvent,
+                velocityX: Float,
+                velocityY: Float
+            ): Boolean {
+                if (e1 == null) return false
+                val diffX = e2.x - e1.x
+                val diffY = e2.y - e1.y
+
+                if (abs(diffX) > abs(diffY) &&
+                    abs(diffX) > SWIPE_THRESHOLD &&
+                    abs(velocityX) > SWIPE_VELOCITY_THRESHOLD
+                ) {
+                    if (diffX < 0) {
+                        // Poteg v levo -> naslednja kamera (0 -> 1 -> 2 -> 3 -> 0)
+                        val nextIndex = if (isFullScreenSingle) {
+                            (currentSingleCameraIndex + 1) % 4
+                        } else {
+                            (touchedCameraIndex + 1) % 4
+                        }
+                        showSingleCamera(nextIndex, autoReset = false)
+                    } else {
+                        // Poteg v desno -> prejšnja kamera (3 -> 2 -> 1 -> 0 -> 3)
+                        val prevIndex = if (isFullScreenSingle) {
+                            (currentSingleCameraIndex + 3) % 4
+                        } else {
+                            (touchedCameraIndex + 3) % 4
+                        }
+                        showSingleCamera(prevIndex, autoReset = false)
+                    }
+                    return true
+                }
+                return false
+            }
+        })
 
         val cameras = loadCameraConfigs()
         if (cameras.all { it.ip.isBlank() }) {
@@ -111,6 +162,35 @@ class MainActivity : AppCompatActivity() {
         } else {
             startAllCameras(cameras)
         }
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        // Če uporabnik pritisne gumb za nastavitve, naj deluje gumb brez motenj gest
+        val btnSettings = findViewById<ImageButton>(R.id.btnSettings)
+        val btnLocation = IntArray(2)
+        btnSettings.getLocationOnScreen(btnLocation)
+        val x = ev.rawX.toInt()
+        val y = ev.rawY.toInt()
+        if (x in btnLocation[0]..(btnLocation[0] + btnSettings.width) &&
+            y in btnLocation[1]..(btnLocation[1] + btnSettings.height)
+        ) {
+            return super.dispatchTouchEvent(ev)
+        }
+
+        // Ob začetku dotika zabeležimo, nad katero kamero v mreži 2x2 je prst
+        if (ev.action == MotionEvent.ACTION_DOWN && !isFullScreenSingle) {
+            val isRight = ev.x > rootLayout.width / 2f
+            val isBottom = ev.y > rootLayout.height / 2f
+            touchedCameraIndex = when {
+                !isBottom && !isRight -> 0 // Zgoraj levo (KAM 1)
+                !isBottom && isRight -> 1  // Zgoraj desno (KAM 2)
+                isBottom && !isRight -> 2  // Spodaj levo (KAM 3)
+                else -> 3                  // Spodaj desno (KAM 4)
+            }
+        }
+
+        gestureDetector.onTouchEvent(ev)
+        return super.dispatchTouchEvent(ev)
     }
 
     private fun startAllCameras(cameras: List<CameraConfig>) {
@@ -285,9 +365,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun showSingleCamera(cameraIndex: Int, autoReset: Boolean) {
         isFullScreenSingle = true
+        currentSingleCameraIndex = cameraIndex
 
-        // Uporabimo ConstraintSet, da sproženo kamero pripnemo na vse 4 robove zaslona,
-        // ostale 3 pa pomanjšamo v ozadje (brez View.GONE, da VLC ne izgubi SurfaceView površine!)
         val set = ConstraintSet()
         set.clone(rootLayout)
 
