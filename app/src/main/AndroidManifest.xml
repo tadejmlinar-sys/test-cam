@@ -6,7 +6,7 @@
 
     <application
         android:allowBackup="true"
-        android:label="Dahua Alarm Monitor"
+        android:label="Dahua 6-Cam Monitor"
         android:theme="@style/Theme.AppCompat.NoActionBar"
         android:usesCleartextTraffic="true">
 

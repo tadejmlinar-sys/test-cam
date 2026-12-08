@@ -6,7 +6,6 @@
     android:layout_height="match_parent"
     android:background="#000000">
 
-    <!-- Vodila za natančno 50% delitev zaslona -->
     <androidx.constraintlayout.widget.Guideline
         android:id="@+id/guidelineV"
         android:layout_width="wrap_content"
@@ -21,7 +20,7 @@
         android:orientation="horizontal"
         app:layout_constraintGuide_percent="0.5" />
 
-    <!-- KAMERA 1 (Zgoraj levo) -->
+    <!-- KAMERA 1 -->
     <FrameLayout
         android:id="@+id/box1"
         android:layout_width="0dp"
@@ -50,7 +49,7 @@
             android:textSize="12sp" />
     </FrameLayout>
 
-    <!-- KAMERA 2 (Zgoraj desno) -->
+    <!-- KAMERA 2 -->
     <FrameLayout
         android:id="@+id/box2"
         android:layout_width="0dp"
@@ -79,7 +78,7 @@
             android:textSize="12sp" />
     </FrameLayout>
 
-    <!-- KAMERA 3 (Spodaj levo) -->
+    <!-- KAMERA 3 -->
     <FrameLayout
         android:id="@+id/box3"
         android:layout_width="0dp"
@@ -108,7 +107,7 @@
             android:textSize="12sp" />
     </FrameLayout>
 
-    <!-- KAMERA 4 (Spodaj desno) -->
+    <!-- KAMERA 4 -->
     <FrameLayout
         android:id="@+id/box4"
         android:layout_width="0dp"
@@ -133,6 +132,58 @@
             android:background="#80000000"
             android:padding="4dp"
             android:text="KAM 4"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp" />
+    </FrameLayout>
+
+    <!-- KAMERA 5 -->
+    <FrameLayout
+        android:id="@+id/box5"
+        android:layout_width="1dp"
+        android:layout_height="1dp"
+        android:background="#111111"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <org.videolan.libvlc.util.VLCVideoLayout
+            android:id="@+id/cam5"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <TextView
+            android:id="@+id/label5"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start"
+            android:background="#80000000"
+            android:padding="4dp"
+            android:text="KAM 5"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp" />
+    </FrameLayout>
+
+    <!-- KAMERA 6 -->
+    <FrameLayout
+        android:id="@+id/box6"
+        android:layout_width="1dp"
+        android:layout_height="1dp"
+        android:background="#111111"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <org.videolan.libvlc.util.VLCVideoLayout
+            android:id="@+id/cam6"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <TextView
+            android:id="@+id/label6"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start"
+            android:background="#80000000"
+            android:padding="4dp"
+            android:text="KAM 6"
             android:textColor="#FFFFFF"
             android:textSize="12sp" />
     </FrameLayout>

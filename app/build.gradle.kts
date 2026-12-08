@@ -8,11 +8,11 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.example.dahuaalarmmonitor"
+        applicationId = "com.example.dahuaalarmmonitor6"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 1
+        versionName = "2.0-6cam"
     }
 
     buildTypes {

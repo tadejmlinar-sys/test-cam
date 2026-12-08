@@ -46,6 +46,7 @@ data class CameraConfig(
 
 class MainActivity : AppCompatActivity() {
 
+    private val totalCameras = 6
     private val vlcInstances = mutableListOf<LibVLC>()
     private val mediaPlayers = mutableListOf<MediaPlayer>()
     private lateinit var videoLayouts: List<VLCVideoLayout>
@@ -54,13 +55,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var rootLayout: ConstraintLayout
 
     private lateinit var gestureDetector: GestureDetector
-    private var touchedCameraIndex = 0
+    private var touchedQuadrant = 0
 
     private var appScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var resetViewJob: Job? = null
+    private var rotationJob: Job? = null
+
     private var isFullScreenSingle = false
     private var currentSingleCameraIndex = 0
+    private var rotationOffset = 0
     private var alarmDisplayDurationMs = 30_000L
+    private var rotationIntervalMs = 3_000L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,28 +85,33 @@ class MainActivity : AppCompatActivity() {
             findViewById(R.id.box1),
             findViewById(R.id.box2),
             findViewById(R.id.box3),
-            findViewById(R.id.box4)
+            findViewById(R.id.box4),
+            findViewById(R.id.box5),
+            findViewById(R.id.box6)
         )
 
         videoLayouts = listOf(
             findViewById(R.id.cam1),
             findViewById(R.id.cam2),
             findViewById(R.id.cam3),
-            findViewById(R.id.cam4)
+            findViewById(R.id.cam4),
+            findViewById(R.id.cam5),
+            findViewById(R.id.cam6)
         )
 
         cameraLabels = listOf(
             findViewById(R.id.label1),
             findViewById(R.id.label2),
             findViewById(R.id.label3),
-            findViewById(R.id.label4)
+            findViewById(R.id.label4),
+            findViewById(R.id.label5),
+            findViewById(R.id.label6)
         )
 
         findViewById<ImageButton>(R.id.btnSettings).setOnClickListener {
             showSettingsDialog()
         }
 
-        // Zaznavanje dotika (tap) in potega levo/desno (swipe)
         gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             private val SWIPE_THRESHOLD = 80
             private val SWIPE_VELOCITY_THRESHOLD = 80
@@ -114,7 +124,8 @@ class MainActivity : AppCompatActivity() {
                 if (isFullScreenSingle) {
                     resetToGridView()
                 } else {
-                    showSingleCamera(touchedCameraIndex, autoReset = false)
+                    val camIndex = (rotationOffset + touchedQuadrant) % totalCameras
+                    showSingleCamera(camIndex, autoReset = false)
                 }
                 return true
             }
@@ -134,19 +145,17 @@ class MainActivity : AppCompatActivity() {
                     abs(velocityX) > SWIPE_VELOCITY_THRESHOLD
                 ) {
                     if (diffX < 0) {
-                        // Poteg v levo -> naslednja kamera (0 -> 1 -> 2 -> 3 -> 0)
                         val nextIndex = if (isFullScreenSingle) {
-                            (currentSingleCameraIndex + 1) % 4
+                            (currentSingleCameraIndex + 1) % totalCameras
                         } else {
-                            (touchedCameraIndex + 1) % 4
+                            (rotationOffset + touchedQuadrant + 1) % totalCameras
                         }
                         showSingleCamera(nextIndex, autoReset = false)
                     } else {
-                        // Poteg v desno -> prejšnja kamera (3 -> 2 -> 1 -> 0 -> 3)
                         val prevIndex = if (isFullScreenSingle) {
-                            (currentSingleCameraIndex + 3) % 4
+                            (currentSingleCameraIndex + totalCameras - 1) % totalCameras
                         } else {
-                            (touchedCameraIndex + 3) % 4
+                            (rotationOffset + touchedQuadrant + totalCameras - 1) % totalCameras
                         }
                         showSingleCamera(prevIndex, autoReset = false)
                     }
@@ -165,7 +174,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        // Če uporabnik pritisne gumb za nastavitve, naj deluje gumb brez motenj gest
         val btnSettings = findViewById<ImageButton>(R.id.btnSettings)
         val btnLocation = IntArray(2)
         btnSettings.getLocationOnScreen(btnLocation)
@@ -177,15 +185,14 @@ class MainActivity : AppCompatActivity() {
             return super.dispatchTouchEvent(ev)
         }
 
-        // Ob začetku dotika zabeležimo, nad katero kamero v mreži 2x2 je prst
         if (ev.action == MotionEvent.ACTION_DOWN && !isFullScreenSingle) {
             val isRight = ev.x > rootLayout.width / 2f
             val isBottom = ev.y > rootLayout.height / 2f
-            touchedCameraIndex = when {
-                !isBottom && !isRight -> 0 // Zgoraj levo (KAM 1)
-                !isBottom && isRight -> 1  // Zgoraj desno (KAM 2)
-                isBottom && !isRight -> 2  // Spodaj levo (KAM 3)
-                else -> 3                  // Spodaj desno (KAM 4)
+            touchedQuadrant = when {
+                !isBottom && !isRight -> 0
+                !isBottom && isRight -> 1
+                isBottom && !isRight -> 2
+                else -> 3
             }
         }
 
@@ -195,8 +202,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun startAllCameras(cameras: List<CameraConfig>) {
         stopAllCameras()
-        resetToGridView()
         appScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+        rotationOffset = 0
+        resetToGridView()
 
         cameras.forEachIndexed { index, config ->
             if (config.ip.isNotBlank()) {
@@ -207,9 +215,26 @@ class MainActivity : AppCompatActivity() {
                 cameraLabels[index].text = "KAM ${index + 1} (Ni nastavljena)"
             }
         }
+
+        startRotationLoop()
+    }
+
+    private fun startRotationLoop() {
+        rotationJob?.cancel()
+        rotationJob = appScope.launch {
+            while (isActive) {
+                delay(rotationIntervalMs)
+                if (!isFullScreenSingle) {
+                    rotationOffset = (rotationOffset + 1) % totalCameras
+                    applyGridLayout(rotationOffset)
+                }
+            }
+        }
     }
 
     private fun stopAllCameras() {
+        rotationJob?.cancel()
+        resetViewJob?.cancel()
         appScope.cancel()
         mediaPlayers.forEach {
             try {
@@ -290,38 +315,47 @@ class MainActivity : AppCompatActivity() {
 
     private fun showSettingsDialog() {
         val dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_settings, null)
-        val prefs = getSharedPreferences("DahuaPrefs", Context.MODE_PRIVATE)
+        val prefs = getSharedPreferences("DahuaPrefs6", Context.MODE_PRIVATE)
 
         val etDuration = dialogView.findViewById<EditText>(R.id.etAlarmDuration)
         etDuration.setText((prefs.getLong("duration_ms", 30_000L) / 1000).toString())
+
+        val etRotation = dialogView.findViewById<EditText>(R.id.etRotationInterval)
+        etRotation.setText((prefs.getLong("rotation_ms", 3_000L) / 1000).toString())
 
         val ipFields = listOf(
             dialogView.findViewById<EditText>(R.id.etIp1),
             dialogView.findViewById<EditText>(R.id.etIp2),
             dialogView.findViewById<EditText>(R.id.etIp3),
-            dialogView.findViewById<EditText>(R.id.etIp4)
+            dialogView.findViewById<EditText>(R.id.etIp4),
+            dialogView.findViewById<EditText>(R.id.etIp5),
+            dialogView.findViewById<EditText>(R.id.etIp6)
         )
         val userFields = listOf(
             dialogView.findViewById<EditText>(R.id.etUser1),
             dialogView.findViewById<EditText>(R.id.etUser2),
             dialogView.findViewById<EditText>(R.id.etUser3),
-            dialogView.findViewById<EditText>(R.id.etUser4)
+            dialogView.findViewById<EditText>(R.id.etUser4),
+            dialogView.findViewById<EditText>(R.id.etUser5),
+            dialogView.findViewById<EditText>(R.id.etUser6)
         )
         val passFields = listOf(
             dialogView.findViewById<EditText>(R.id.etPass1),
             dialogView.findViewById<EditText>(R.id.etPass2),
             dialogView.findViewById<EditText>(R.id.etPass3),
-            dialogView.findViewById<EditText>(R.id.etPass4)
+            dialogView.findViewById<EditText>(R.id.etPass4),
+            dialogView.findViewById<EditText>(R.id.etPass5),
+            dialogView.findViewById<EditText>(R.id.etPass6)
         )
 
-        for (i in 0..3) {
+        for (i in 0 until totalCameras) {
             ipFields[i].setText(prefs.getString("ip_$i", ""))
             userFields[i].setText(prefs.getString("user_$i", "admin"))
             passFields[i].setText(prefs.getString("pass_$i", ""))
         }
 
         AlertDialog.Builder(this)
-            .setTitle("Nastavitve Dahua kamer")
+            .setTitle("Nastavitve 6 Dahua kamer")
             .setView(dialogView)
             .setPositiveButton("Shrani in poveži") { _, _ ->
                 val editor = prefs.edit()
@@ -329,7 +363,11 @@ class MainActivity : AppCompatActivity() {
                 alarmDisplayDurationMs = sec * 1000L
                 editor.putLong("duration_ms", alarmDisplayDurationMs)
 
-                for (i in 0..3) {
+                val rotSec = (etRotation.text.toString().toLongOrNull() ?: 3L).coerceAtLeast(1L)
+                rotationIntervalMs = rotSec * 1000L
+                editor.putLong("rotation_ms", rotationIntervalMs)
+
+                for (i in 0 until totalCameras) {
                     editor.putString("ip_$i", ipFields[i].text.toString().trim())
                     editor.putString("user_$i", userFields[i].text.toString().trim())
                     editor.putString("pass_$i", passFields[i].text.toString().trim())
@@ -347,9 +385,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadCameraConfigs(): List<CameraConfig> {
-        val prefs = getSharedPreferences("DahuaPrefs", Context.MODE_PRIVATE)
+        val prefs = getSharedPreferences("DahuaPrefs6", Context.MODE_PRIVATE)
         alarmDisplayDurationMs = prefs.getLong("duration_ms", 30_000L)
-        return (0..3).map { i ->
+        rotationIntervalMs = prefs.getLong("rotation_ms", 3_000L)
+        return (0 until totalCameras).map { i ->
             CameraConfig(
                 ip = prefs.getString("ip_$i", "") ?: "",
                 user = prefs.getString("user_$i", "admin") ?: "admin",
@@ -400,46 +439,64 @@ class MainActivity : AppCompatActivity() {
 
     private fun resetToGridView() {
         isFullScreenSingle = false
+        applyGridLayout(rotationOffset)
+    }
+
+    private fun applyGridLayout(offset: Int) {
+        val visibleIndices = (0..3).map { (offset + it) % totalCameras }
 
         val set = ConstraintSet()
         set.clone(rootLayout)
 
-        val ids = listOf(R.id.box1, R.id.box2, R.id.box3, R.id.box4)
-        ids.forEach { id ->
+        cameraBoxes.forEachIndexed { index, box ->
+            val id = box.id
             set.clear(id)
-            set.constrainWidth(id, 0)
-            set.constrainHeight(id, 0)
-            set.setMargin(id, ConstraintSet.START, 2)
-            set.setMargin(id, ConstraintSet.END, 2)
-            set.setMargin(id, ConstraintSet.TOP, 2)
-            set.setMargin(id, ConstraintSet.BOTTOM, 2)
+            val quadrant = visibleIndices.indexOf(index)
+
+            if (quadrant != -1) {
+                set.constrainWidth(id, 0)
+                set.constrainHeight(id, 0)
+                set.setMargin(id, ConstraintSet.START, 2)
+                set.setMargin(id, ConstraintSet.END, 2)
+                set.setMargin(id, ConstraintSet.TOP, 2)
+                set.setMargin(id, ConstraintSet.BOTTOM, 2)
+                box.elevation = 2f
+
+                when (quadrant) {
+                    0 -> { // Zgoraj levo
+                        set.connect(id, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP)
+                        set.connect(id, ConstraintSet.BOTTOM, R.id.guidelineH, ConstraintSet.TOP)
+                        set.connect(id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
+                        set.connect(id, ConstraintSet.END, R.id.guidelineV, ConstraintSet.START)
+                    }
+                    1 -> { // Zgoraj desno
+                        set.connect(id, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP)
+                        set.connect(id, ConstraintSet.BOTTOM, R.id.guidelineH, ConstraintSet.TOP)
+                        set.connect(id, ConstraintSet.START, R.id.guidelineV, ConstraintSet.END)
+                        set.connect(id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
+                    }
+                    2 -> { // Spodaj levo
+                        set.connect(id, ConstraintSet.TOP, R.id.guidelineH, ConstraintSet.BOTTOM)
+                        set.connect(id, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM)
+                        set.connect(id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
+                        set.connect(id, ConstraintSet.END, R.id.guidelineV, ConstraintSet.START)
+                    }
+                    3 -> { // Spodaj desno
+                        set.connect(id, ConstraintSet.TOP, R.id.guidelineH, ConstraintSet.BOTTOM)
+                        set.connect(id, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM)
+                        set.connect(id, ConstraintSet.START, R.id.guidelineV, ConstraintSet.END)
+                        set.connect(id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
+                    }
+                }
+            } else {
+                // Preostali 2 kameri ostaneta aktivni v ozadju (1x1 px), da je preklop hipen
+                set.connect(id, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, 0)
+                set.connect(id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, 0)
+                set.constrainWidth(id, 1)
+                set.constrainHeight(id, 1)
+                box.elevation = 0f
+            }
         }
-
-        // KAM 1: Zgoraj levo
-        set.connect(R.id.box1, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP)
-        set.connect(R.id.box1, ConstraintSet.BOTTOM, R.id.guidelineH, ConstraintSet.TOP)
-        set.connect(R.id.box1, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
-        set.connect(R.id.box1, ConstraintSet.END, R.id.guidelineV, ConstraintSet.START)
-
-        // KAM 2: Zgoraj desno
-        set.connect(R.id.box2, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP)
-        set.connect(R.id.box2, ConstraintSet.BOTTOM, R.id.guidelineH, ConstraintSet.TOP)
-        set.connect(R.id.box2, ConstraintSet.START, R.id.guidelineV, ConstraintSet.END)
-        set.connect(R.id.box2, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
-
-        // KAM 3: Spodaj levo
-        set.connect(R.id.box3, ConstraintSet.TOP, R.id.guidelineH, ConstraintSet.BOTTOM)
-        set.connect(R.id.box3, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM)
-        set.connect(R.id.box3, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
-        set.connect(R.id.box3, ConstraintSet.END, R.id.guidelineV, ConstraintSet.START)
-
-        // KAM 4: Spodaj desno
-        set.connect(R.id.box4, ConstraintSet.TOP, R.id.guidelineH, ConstraintSet.BOTTOM)
-        set.connect(R.id.box4, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM)
-        set.connect(R.id.box4, ConstraintSet.START, R.id.guidelineV, ConstraintSet.END)
-        set.connect(R.id.box4, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
-
-        cameraBoxes.forEach { it.elevation = 1f }
         set.applyTo(rootLayout)
     }
 
