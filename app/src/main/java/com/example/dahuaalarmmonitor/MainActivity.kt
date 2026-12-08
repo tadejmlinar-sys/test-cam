@@ -12,7 +12,10 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.burgstaller.okhttp.AuthenticationCacheInterceptor
@@ -39,9 +42,13 @@ data class CameraConfig(
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var libVLC: LibVLC
+    private val vlcInstances = mutableListOf<LibVLC>()
     private val mediaPlayers = mutableListOf<MediaPlayer>()
     private lateinit var videoLayouts: List<VLCVideoLayout>
+    private lateinit var cameraBoxes: List<FrameLayout>
+    private lateinit var cameraLabels: List<TextView>
+    private lateinit var topRow: LinearLayout
+    private lateinit var bottomRow: LinearLayout
 
     private var appScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var resetViewJob: Job? = null
@@ -60,6 +67,16 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         hideSystemUI()
 
+        topRow = findViewById(R.id.topRow)
+        bottomRow = findViewById(R.id.bottomRow)
+
+        cameraBoxes = listOf(
+            findViewById(R.id.box1),
+            findViewById(R.id.box2),
+            findViewById(R.id.box3),
+            findViewById(R.id.box4)
+        )
+
         videoLayouts = listOf(
             findViewById(R.id.cam1),
             findViewById(R.id.cam2),
@@ -67,19 +84,20 @@ class MainActivity : AppCompatActivity() {
             findViewById(R.id.cam4)
         )
 
-        val vlcOptions = arrayListOf(
-            "--network-caching=150",
-            "--rtsp-tcp",
-            "--no-audio"
+        cameraLabels = listOf(
+            findViewById(R.id.label1),
+            findViewById(R.id.label2),
+            findViewById(R.id.label3),
+            findViewById(R.id.label4)
         )
-        libVLC = LibVLC(this, vlcOptions)
 
         findViewById<ImageButton>(R.id.btnSettings).setOnClickListener {
             showSettingsDialog()
         }
 
-        videoLayouts.forEachIndexed { index, layout ->
-            layout.setOnClickListener {
+        // Ročni dotik na okvir kamere za povečavo/pomanjšavo
+        cameraBoxes.forEachIndexed { index, box ->
+            box.setOnClickListener {
                 if (isFullScreenSingle) {
                     resetToGridView()
                 } else {
@@ -98,12 +116,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun startAllCameras(cameras: List<CameraConfig>) {
         stopAllCameras()
+        resetToGridView()
         appScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
         cameras.forEachIndexed { index, config ->
             if (config.ip.isNotBlank()) {
+                cameraLabels[index].text = "KAM ${index + 1} (${config.ip})"
                 setupVideoPlayer(index, config)
                 startMotionListener(index, config)
+            } else {
+                cameraLabels[index].text = "KAM ${index + 1} (Ni nastavljena)"
             }
         }
     }
@@ -111,18 +133,37 @@ class MainActivity : AppCompatActivity() {
     private fun stopAllCameras() {
         appScope.cancel()
         mediaPlayers.forEach {
-            it.stop()
-            it.release()
+            try {
+                it.stop()
+                it.detachViews()
+                it.release()
+            } catch (_: Exception) {}
         }
         mediaPlayers.clear()
+
+        vlcInstances.forEach {
+            try {
+                it.release()
+            } catch (_: Exception) {}
+        }
+        vlcInstances.clear()
     }
 
     private fun setupVideoPlayer(index: Int, config: CameraConfig) {
-        val player = MediaPlayer(libVLC)
+        // Ločena LibVLC instanca za vsako kamero prepreči konflikte površin (SurfaceView)
+        val vlcOptions = arrayListOf(
+            "--network-caching=250",
+            "--rtsp-tcp",
+            "--no-audio"
+        )
+        val vlc = LibVLC(this, vlcOptions)
+        vlcInstances.add(vlc)
+
+        val player = MediaPlayer(vlc)
         player.attachViews(videoLayouts[index], null, false, false)
 
         val rtspUrl = "rtsp://${config.user}:${config.pass}@${config.ip}:554/cam/realmonitor?channel=${config.channel}&subtype=1"
-        val media = Media(libVLC, Uri.parse(rtspUrl)).apply {
+        val media = Media(vlc, Uri.parse(rtspUrl)).apply {
             setHWDecoderEnabled(true, false)
         }
         player.media = media
@@ -246,8 +287,18 @@ class MainActivity : AppCompatActivity() {
 
     private fun showSingleCamera(cameraIndex: Int, autoReset: Boolean) {
         isFullScreenSingle = true
-        videoLayouts.forEachIndexed { index, view ->
-            view.visibility = if (index == cameraIndex) View.VISIBLE else View.GONE
+
+        // Če je kamera 0 ali 1 (zgornja vrstica), skrij spodnjo vrstico; sicer skrij zgornjo
+        if (cameraIndex == 0 || cameraIndex == 1) {
+            topRow.visibility = View.VISIBLE
+            bottomRow.visibility = View.GONE
+        } else {
+            topRow.visibility = View.GONE
+            bottomRow.visibility = View.VISIBLE
+        }
+
+        cameraBoxes.forEachIndexed { index, box ->
+            box.visibility = if (index == cameraIndex) View.VISIBLE else View.GONE
         }
 
         resetViewJob?.cancel()
@@ -261,7 +312,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun resetToGridView() {
         isFullScreenSingle = false
-        videoLayouts.forEach { it.visibility = View.VISIBLE }
+        topRow.visibility = View.VISIBLE
+        bottomRow.visibility = View.VISIBLE
+        cameraBoxes.forEach { it.visibility = View.VISIBLE }
     }
 
     private fun wakeUpScreen() {
@@ -295,6 +348,5 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         stopAllCameras()
-        libVLC.release()
     }
 }

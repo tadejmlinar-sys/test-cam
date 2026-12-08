@@ -4,54 +4,141 @@
     android:layout_height="match_parent"
     android:background="#000000">
 
-    <GridLayout
+    <!-- Mreža 2x2 z LinearLayout za zanesljivo 50%/50% delitev in skrivanje -->
+    <LinearLayout
         android:id="@+id/cameraGrid"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:columnCount="2"
-        android:rowCount="2">
+        android:orientation="vertical">
 
-        <org.videolan.libvlc.util.VLCVideoLayout
-            android:id="@+id/cam1"
-            android:layout_width="0dp"
+        <!-- ZGORNJA VRSTICA (Kamera 1 in Kamera 2) -->
+        <LinearLayout
+            android:id="@+id/topRow"
+            android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_rowWeight="1"
-            android:layout_columnWeight="1"
-            android:layout_margin="1dp" />
+            android:layout_weight="1"
+            android:orientation="horizontal">
 
-        <org.videolan.libvlc.util.VLCVideoLayout
-            android:id="@+id/cam2"
-            android:layout_width="0dp"
+            <FrameLayout
+                android:id="@+id/box1"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:layout_margin="1dp"
+                android:background="#111111">
+
+                <org.videolan.libvlc.util.VLCVideoLayout
+                    android:id="@+id/cam1"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+
+                <TextView
+                    android:id="@+id/label1"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top|start"
+                    android:background="#80000000"
+                    android:padding="4dp"
+                    android:text="KAM 1"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/box2"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:layout_margin="1dp"
+                android:background="#111111">
+
+                <org.videolan.libvlc.util.VLCVideoLayout
+                    android:id="@+id/cam2"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+
+                <TextView
+                    android:id="@+id/label2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top|start"
+                    android:background="#80000000"
+                    android:padding="4dp"
+                    android:text="KAM 2"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <!-- SPODNJA VRSTICA (Kamera 3 in Kamera 4) -->
+        <LinearLayout
+            android:id="@+id/bottomRow"
+            android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_rowWeight="1"
-            android:layout_columnWeight="1"
-            android:layout_margin="1dp" />
+            android:layout_weight="1"
+            android:orientation="horizontal">
 
-        <org.videolan.libvlc.util.VLCVideoLayout
-            android:id="@+id/cam3"
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:layout_rowWeight="1"
-            android:layout_columnWeight="1"
-            android:layout_margin="1dp" />
+            <FrameLayout
+                android:id="@+id/box3"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:layout_margin="1dp"
+                android:background="#111111">
 
-        <org.videolan.libvlc.util.VLCVideoLayout
-            android:id="@+id/cam4"
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:layout_rowWeight="1"
-            android:layout_columnWeight="1"
-            android:layout_margin="1dp" />
+                <org.videolan.libvlc.util.VLCVideoLayout
+                    android:id="@+id/cam3"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
 
-    </GridLayout>
+                <TextView
+                    android:id="@+id/label3"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top|start"
+                    android:background="#80000000"
+                    android:padding="4dp"
+                    android:text="KAM 3"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp" />
+            </FrameLayout>
 
+            <FrameLayout
+                android:id="@+id/box4"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:layout_margin="1dp"
+                android:background="#111111">
+
+                <org.videolan.libvlc.util.VLCVideoLayout
+                    android:id="@+id/cam4"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+
+                <TextView
+                    android:id="@+id/label4"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top|start"
+                    android:background="#80000000"
+                    android:padding="4dp"
+                    android:text="KAM 4"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp" />
+            </FrameLayout>
+        </LinearLayout>
+
+    </LinearLayout>
+
+    <!-- Gumb za nastavitve v zgornjem desnem kotu -->
     <ImageButton
         android:id="@+id/btnSettings"
         android:layout_width="48dp"
         android:layout_height="48dp"
         android:layout_gravity="top|end"
         android:layout_margin="12dp"
-        android:background="#80000000"
+        android:background="#99000000"
         android:contentDescription="Nastavitve"
         android:src="@android:drawable/ic_menu_preferences"
         android:tint="#FFFFFF" />
